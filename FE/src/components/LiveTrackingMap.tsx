@@ -467,6 +467,12 @@ export function LiveTrackingMap({
           ? heading
           : compassRef.current;
 
+      // Use current wall-clock time for heartbeats / cached GPS fixes so BE never rejects with STALE_TIMESTAMP
+      const freshTs =
+        pos.timestamp && Math.abs(now - pos.timestamp) <= 15_000
+          ? pos.timestamp
+          : now;
+
       socketRef.current?.emit('carer:location', {
         bookingId,
         lat,
@@ -474,7 +480,7 @@ export function LiveTrackingMap({
         heading: resolvedHeading,
         speed: typeof speed === 'number' && !Number.isNaN(speed) ? speed : null,
         accuracy: typeof accuracy === 'number' && !Number.isNaN(accuracy) ? accuracy : 25,
-        ts: pos.timestamp || now,
+        ts: freshTs,
         lang,
       });
     };
