@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment & secrets (NEVER commit .env files)
+.env
+.env.*
+!.env.example
+BE/.env
+FE/.env
+
+# Local uploaded KYC documents & photos
+BE/uploads/
+uploads/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+.vite/

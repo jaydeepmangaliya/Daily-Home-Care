@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --color-brand-50: #edf9f6;
+  --color-brand-100: #d3f1ea;
+  --color-brand-200: #a8e3d6;
+  --color-brand-500: #0f8a77;
+  --color-brand-600: #0b6e5f;
+  --color-brand-700: #08584c;
+  --color-brand-800: #06453c;
+  --color-brand-900: #05352e;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  html[data-fs='large'] { font-size: 18px; }
+  html[data-fs='xlarge'] { font-size: 20px; }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f6f9f8;
+    color: #0f2027;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled) { cursor: pointer; }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs on mobile devices */
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Sleek horizontal scrollbars for mobile tab strips and swipeable tables */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Safe-area bottom padding for iOS/Android gesture bars on sticky bottom CTAs */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
