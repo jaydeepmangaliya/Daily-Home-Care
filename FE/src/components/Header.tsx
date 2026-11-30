@@ -109,7 +109,7 @@ export function Header({ showLogout = false, isLanding = false }: { showLogout?:
                 {t('appName')}
               </Link>
               {roleBadge && !isLanding && (
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${roleBadge.cls}`}>
+                <span className={`hidden whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide sm:inline-flex ${roleBadge.cls}`}>
                   {roleBadge.label}
                 </span>
               )}

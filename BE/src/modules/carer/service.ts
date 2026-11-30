@@ -390,11 +390,21 @@ export async function upsertCarerProfile(userId: number, input: UpsertCarerProfi
 
 /** Upload a square carer profile photo (JPG/PNG, >=400x400, <=5MB, EXIF stripped, 800x800 + 200x200). Live immediately once KYC is approved. */
 export async function uploadCarerPhoto(userId: number, file: Express.Multer.File) {
-  const existing = await one<any>(
+  let existing = await one<any>(
     'SELECT user_id, slug, photo_file_key, photo_thumb_key, pending_photo_file_key, pending_photo_thumb_key FROM carer_profiles WHERE user_id = :u',
     { u: userId },
   );
-  if (!existing) throw new ApiError(404, 'CARER_PROFILE_MISSING', 'Save your basic profile first');
+  if (!existing) {
+    // Auto-create a draft profile so a brand-new Care Partner can upload their photo first on Step 1
+    const u = await one<{ full_name: string | null }>('SELECT full_name FROM users WHERE id = :u', { u: userId });
+    const slug = await generateUniqueCaregiverSlug(u?.full_name);
+    await exec(
+      `INSERT INTO carer_profiles (user_id, slug, home_lat, home_lng, service_radius_km, verification_status, onboarding_step)
+       VALUES (:u, :slug, 22.3039, 70.8022, 10, 'draft', 1)`,
+      { u: userId, slug },
+    );
+    existing = { user_id: userId, slug, photo_file_key: null, photo_thumb_key: null, pending_photo_file_key: null, pending_photo_thumb_key: null };
+  }
 
   const { fileKey, thumbKey } = await processAndSaveCarerPhoto(userId, file);
 

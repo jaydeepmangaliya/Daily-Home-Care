@@ -305,7 +305,7 @@ export default function CarerOnboarding() {
     fd.append('file', croppedFile);
     await run(async () => {
       if (!dpdpConsentGiven) {
-        await api('/me/consents', { method: 'POST', body: { purpose: 'carer_photo_and_kyc', accepted: true } }).catch(() => { });
+        await api('/me/consents', { method: 'POST', body: { type: 'privacy', version: '2026-01', granted: true } }).catch(() => { });
         setDpdpConsentGiven(true);
       }
       await apiUpload('/carer/photo', fd);
@@ -351,7 +351,7 @@ export default function CarerOnboarding() {
 
   async function acceptDpdpConsent() {
     await run(async () => {
-      await api('/me/consents', { method: 'POST', body: { purpose: 'carer_photo_and_kyc', accepted: true } });
+      await api('/me/consents', { method: 'POST', body: { type: 'privacy', version: '2026-01', granted: true } });
       setDpdpConsentGiven(true);
     }, 'DPDP privacy consent recorded. You can now upload your verification documents.');
   }
@@ -463,9 +463,13 @@ export default function CarerOnboarding() {
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : completeness.isComplete ? (
             <p className="mt-2 text-sm font-bold text-emerald-700">
-              Your profile is 100% complete! Once admin approves your verification, you can go Online.
+              Your profile is 100% complete! Once admin approves your KYC, you can go Online.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm font-medium text-slate-600">
+              Complete the 5 steps below (photo, bio, skills, experience, qualifications, languages, and services) to reach 100%.
             </p>
           )}
         </div>
