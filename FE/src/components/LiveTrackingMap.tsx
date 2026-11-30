@@ -217,6 +217,7 @@ export function LiveTrackingMap({
       gCarerMarkerRef.current.setIcon({
         path: gmapsRef.current.SymbolPath.FORWARD_CLOSED_ARROW,
         scale: 7,
+        anchor: new gmapsRef.current.Point(0, 2.5),
         fillColor: '#2563eb',
         fillOpacity: 1,
         strokeColor: '#ffffff',
@@ -597,6 +598,7 @@ export function LiveTrackingMap({
           const arrowIcon = {
             path: gmaps.SymbolPath.FORWARD_CLOSED_ARROW,
             scale: 7,
+            anchor: new gmaps.Point(0, 2.5),
             fillColor: '#2563eb',
             fillOpacity: 1,
             strokeColor: '#ffffff',

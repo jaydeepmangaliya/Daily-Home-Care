@@ -176,6 +176,7 @@ export function CarerNavigationModal({
       gCarerRef.current.setIcon({
         path: gmapsRef.current.SymbolPath.FORWARD_CLOSED_ARROW,
         scale: 8,
+        anchor: new gmapsRef.current.Point(0, 2.5),
         fillColor: '#3b82f6',
         fillOpacity: 1,
         strokeColor: '#ffffff',
@@ -392,6 +393,7 @@ export function CarerNavigationModal({
           const blueArrowIcon = {
             path: gmaps.SymbolPath.FORWARD_CLOSED_ARROW,
             scale: 8,
+            anchor: new gmaps.Point(0, 2.5),
             fillColor: '#3b82f6',
             fillOpacity: 1,
             strokeColor: '#ffffff',

@@ -39,8 +39,8 @@ export async function requestCompassPermission(): Promise<boolean> {
 
 /**
  * Live phone compass heading (0 = North, 90 = East, 180 = South, 270 = West).
- * Uses `webkitCompassHeading` on iOS and `deviceorientationabsolute` (or absolute `deviceorientation`) on Android.
- * Calls `onHeading(deg)` smoothly (throttled ~10 Hz, low-pass filtered) without triggering React re-renders.
+ * Uses `webkitCompassHeading` on iOS and `deviceorientationabsolute` (or `deviceorientation`) on Android.
+ * Calls `onHeading(deg)` smoothly (~20 FPS, low-pass filtered) without triggering React re-renders.
  */
 export function useCompassHeading(
   enabled: boolean,
@@ -54,7 +54,9 @@ export function useCompassHeading(
     if (!enabled || typeof window === 'undefined') return;
 
     let lastEmitAt = 0;
+    let lastEmitted: number | null = null;
     let receivedAbsolute = false;
+    const startedAt = Date.now();
 
     const handleOrientation = (ev: DeviceOrientationEvent, isAbsoluteEvent: boolean) => {
       let raw: number | null = null;
@@ -62,13 +64,20 @@ export function useCompassHeading(
 
       if (typeof anyEv.webkitCompassHeading === 'number' && !Number.isNaN(anyEv.webkitCompassHeading)) {
         // iOS Safari: 0 = magnetic North, clockwise
+        receivedAbsolute = true;
         raw = normDeg(anyEv.webkitCompassHeading + getScreenAngle());
       } else if ((isAbsoluteEvent || ev.absolute === true) && typeof ev.alpha === 'number' && !Number.isNaN(ev.alpha)) {
         // Android Chrome: alpha is counter-clockwise from North -> clockwise compass = 360 - alpha
-        if (isAbsoluteEvent) receivedAbsolute = true;
+        receivedAbsolute = true;
         raw = normDeg(360 - ev.alpha + getScreenAngle());
-      } else if (!receivedAbsolute && !isAbsoluteEvent && typeof ev.alpha === 'number' && !Number.isNaN(ev.alpha)) {
-        // Fallback for devices that only emit relative deviceorientation
+      } else if (
+        !receivedAbsolute &&
+        !isAbsoluteEvent &&
+        Date.now() - startedAt > 500 &&
+        typeof ev.alpha === 'number' &&
+        !Number.isNaN(ev.alpha)
+      ) {
+        // Fallback for devices that only fire relative deviceorientation
         raw = normDeg(360 - ev.alpha + getScreenAngle());
       }
 
@@ -76,14 +85,18 @@ export function useCompassHeading(
 
       // Smooth circular low-pass filter to remove magnetometer jitter
       const prev = headingRef.current;
-      const smoothed = prev === null ? raw : normDeg(prev + shortestDelta(prev, raw) * 0.35);
+      const smoothed = prev === null ? raw : normDeg(prev + shortestDelta(prev, raw) * 0.4);
       headingRef.current = smoothed;
 
       const now = Date.now();
-      if (now - lastEmitAt < 90) return;
-      if (prev !== null && Math.abs(shortestDelta(prev, smoothed)) < 1.5) return;
-      lastEmitAt = now;
+      if (lastEmitted !== null) {
+        if (now - lastEmitAt < 50) return;
+        // Compare against the LAST EMITTED angle (not the previous 16ms frame!)
+        if (Math.abs(shortestDelta(lastEmitted, smoothed)) < 1) return;
+      }
 
+      lastEmitAt = now;
+      lastEmitted = smoothed;
       cbRef.current(smoothed);
     };
 
