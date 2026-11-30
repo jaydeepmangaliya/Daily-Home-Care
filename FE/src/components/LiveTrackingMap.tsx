@@ -9,6 +9,7 @@ import {
 import { api, tokens } from '../api';
 import { useI18n } from '../i18n';
 import { hasGoogleMapsAuthFailed, loadGoogleMapsApi, MAP_PROVIDER, onGoogleMapsAuthFailure } from '../config/maps';
+import { requestCompassPermission, useCompassHeading } from '../utils/useCompassHeading';
 import { CarerNavigationModal } from './CarerNavigationModal';
 import type { NavStep } from '../utils/navigationEngine';
 
@@ -183,6 +184,7 @@ export function LiveTrackingMap({
   const fittedRouteKeyRef = useRef<string | null>(null);
   const prevPosRef = useRef<{ lat: number; lng: number } | null>(null);
   const headingRef = useRef<number>(0);
+  const gmapsRef = useRef<any>(null);
   const animFrameRef = useRef<number | null>(null);
   const wakeLockRef = useRef<any>(null);
 
@@ -207,6 +209,24 @@ export function LiveTrackingMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => onGoogleMapsAuthFailure(() => setMapsAuthFailed(true)), []);
+
+  // Live phone compass for Care Partner so the blue arrow rotates immediately when turning
+  const compassRef = useCompassHeading(isCarer && sharingActive && !stoppedReason, (compassDeg) => {
+    headingRef.current = compassDeg;
+    if (MAP_PROVIDER === 'google' && gCarerMarkerRef.current && gmapsRef.current) {
+      gCarerMarkerRef.current.setIcon({
+        path: gmapsRef.current.SymbolPath.FORWARD_CLOSED_ARROW,
+        scale: 7,
+        fillColor: '#2563eb',
+        fillOpacity: 1,
+        strokeColor: '#ffffff',
+        strokeWeight: 2.5,
+        rotation: compassDeg,
+      });
+    } else if (leafletCarerMarkerRef.current) {
+      leafletCarerMarkerRef.current.setIcon(makeCarerArrowIcon(compassDeg));
+    }
+  });
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(document.fullscreenElement === mapWrapperRef.current);
@@ -435,11 +455,16 @@ export function LiveTrackingMap({
       lastSentPos = { lat, lng };
       setGpsStatus('ok');
 
+      const resolvedHeading =
+        typeof heading === 'number' && !Number.isNaN(heading)
+          ? heading
+          : compassRef.current;
+
       socketRef.current?.emit('carer:location', {
         bookingId,
         lat,
         lng,
-        heading: typeof heading === 'number' && !Number.isNaN(heading) ? heading : null,
+        heading: resolvedHeading,
         speed: typeof speed === 'number' && !Number.isNaN(speed) ? speed : null,
         accuracy: typeof accuracy === 'number' && !Number.isNaN(accuracy) ? accuracy : 25,
         ts: pos.timestamp || now,
@@ -529,6 +554,7 @@ export function LiveTrackingMap({
       loadGoogleMapsApi()
         .then((gmaps) => {
           if (cancelled || !mapContainerRef.current) return;
+          gmapsRef.current = gmaps;
           if (!gMapRef.current) {
             gMapRef.current = new gmaps.Map(mapContainerRef.current, {
               center: { lat: carerLatLng[0], lng: carerLatLng[1] },
@@ -1098,7 +1124,10 @@ export function LiveTrackingMap({
           <button
             type="button"
             disabled={!snapshot}
-            onClick={() => setNavModeOpen(true)}
+            onClick={() => {
+              requestCompassPermission().catch(() => {});
+              setNavModeOpen(true);
+            }}
             className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-brand-600 px-5 py-3 text-lg font-extrabold text-white shadow-md transition hover:bg-brand-700 disabled:opacity-50"
           >
             <Navigation className="h-5 w-5 shrink-0" />

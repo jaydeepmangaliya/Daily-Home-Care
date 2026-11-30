@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useI18n, type Lang } from '../i18n';
 import { GOOGLE_MAPS_DARK_STYLE, loadGoogleMapsApi, MAP_PROVIDER } from '../config/maps';
+import { useCompassHeading } from '../utils/useCompassHeading';
 import {
   advanceNavigationStep,
   haversineMeters,
@@ -160,6 +161,31 @@ export function CarerNavigationModal({
 
   const prevPosRef = useRef<{ lat: number; lng: number } | null>(null);
   const headingRef = useRef<number>(0);
+  const gmapsRef = useRef<any>(null);
+  const speedRef = useRef<number>(0);
+  speedRef.current = typeof snapshot.carer.speed === 'number' && !Number.isNaN(snapshot.carer.speed) ? snapshot.carer.speed : 0;
+
+  // Live phone compass rotation when standing, turning in place, or walking slowly (< 2 m/s)
+  const compassRef = useCompassHeading(true, (compassDeg) => {
+    // When driving fast (>= 2 m/s) and GPS supplies heading, prefer GPS travel direction
+    if (speedRef.current >= 2 && typeof snapshot.carer.heading === 'number' && !Number.isNaN(snapshot.carer.heading)) {
+      return;
+    }
+    headingRef.current = compassDeg;
+    if (MAP_PROVIDER === 'google' && gCarerRef.current && gmapsRef.current) {
+      gCarerRef.current.setIcon({
+        path: gmapsRef.current.SymbolPath.FORWARD_CLOSED_ARROW,
+        scale: 8,
+        fillColor: '#3b82f6',
+        fillOpacity: 1,
+        strokeColor: '#ffffff',
+        strokeWeight: 2.5,
+        rotation: compassDeg,
+      });
+    } else if (lCarerRef.current) {
+      lCarerRef.current.setIcon(makeBlueArrowIcon(compassDeg));
+    }
+  });
   const animRef = useRef<number | null>(null);
   const offRouteRef = useRef(new OffRouteTracker(50, 10_000, 30_000));
   const spokenKeysRef = useRef<Set<string>>(new Set());
@@ -286,12 +312,17 @@ export function CarerNavigationModal({
     const carerLatLng: [number, number] = [snapshot.carer.lat, snapshot.carer.lng];
     const destLatLng: [number, number] = [snapshot.destination.lat, snapshot.destination.lng];
 
-    // Smooth heading computation
+    // Smooth heading computation (GPS heading while driving, live phone compass when standing/walking, else movement delta)
     let heading = headingRef.current;
-    if (typeof snapshot.carer.heading === 'number' && !Number.isNaN(snapshot.carer.heading)) {
+    const isDriving = typeof snapshot.carer.speed === 'number' && !Number.isNaN(snapshot.carer.speed) && snapshot.carer.speed >= 2;
+    if (isDriving && typeof snapshot.carer.heading === 'number' && !Number.isNaN(snapshot.carer.heading)) {
+      heading = snapshot.carer.heading;
+    } else if (compassRef.current !== null) {
+      heading = compassRef.current;
+    } else if (typeof snapshot.carer.heading === 'number' && !Number.isNaN(snapshot.carer.heading)) {
       heading = snapshot.carer.heading;
     } else if (prevPosRef.current) {
-      if (haversineMeters(prevPosRef.current.lat, prevPosRef.current.lng, carerLatLng[0], carerLatLng[1]) > 3) {
+      if (haversineMeters(prevPosRef.current.lat, prevPosRef.current.lng, carerLatLng[0], carerLatLng[1]) > 1.5) {
         heading = computeBearing(prevPosRef.current.lat, prevPosRef.current.lng, carerLatLng[0], carerLatLng[1]);
       }
     } else if (remainingCoords.length >= 2) {
@@ -304,6 +335,7 @@ export function CarerNavigationModal({
       loadGoogleMapsApi()
         .then((gmaps) => {
           if (cancelled || !mapRef.current) return;
+          gmapsRef.current = gmaps;
           if (!gMapRef.current) {
             const map = new gmaps.Map(mapRef.current, {
               center: { lat: carerLatLng[0], lng: carerLatLng[1] },
