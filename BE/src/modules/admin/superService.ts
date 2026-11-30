@@ -7,6 +7,9 @@ import { Role } from '../../common/auth';
 import { normalizeIndianPhone } from '../../common/phone';
 import { isValidLatLng } from '../../common/geo';
 import { emitToUsers } from '../../realtime/hub';
+import { deleteDocumentFile } from '../../common/uploads';
+import { deletePhotoFile } from '../carer/photo';
+import { invalidatePublicCaregiverCache } from '../public/service';
 import { getBookingDetailById } from '../bookings/service';
 import { getAdminCarerDetail } from './service';
 
@@ -240,6 +243,84 @@ export async function adminUnlockUserOtp(userUuid: string, adminUserId: number, 
     conn.release();
   }
   return { ok: true };
+}
+
+export async function adminDeleteUser(userUuid: string, adminUserId: number, ip?: string) {
+  const u = await one<any>('SELECT id, uuid, phone, email, full_name FROM users WHERE uuid = :u', { u: userUuid });
+  if (!u) throw new ApiError(404, 'USER_NOT_FOUND', 'User not found');
+
+  if (Number(u.id) === adminUserId) {
+    throw new ApiError(400, 'SELF_ACTION_BLOCKED', 'You cannot delete your own admin account');
+  }
+
+  const activeBooking = await one<{ id: number }>(
+    `SELECT id FROM bookings
+     WHERE (customer_user_id = :id OR carer_id = :id)
+       AND status IN ('requested', 'accepted', 'on_the_way', 'in_progress')
+     LIMIT 1`,
+    { id: u.id },
+  );
+  if (activeBooking) {
+    throw new ApiError(409, 'ACTIVE_BOOKINGS_EXIST', 'Cancel or complete active bookings before deleting this user');
+  }
+
+  const [docRows, cpRow] = await Promise.all([
+    query<{ file_key: string }>('SELECT file_key FROM carer_documents WHERE carer_id = :id', { id: u.id }),
+    one<any>(
+      'SELECT slug, photo_file_key, photo_thumb_key, pending_photo_file_key, pending_photo_thumb_key FROM carer_profiles WHERE user_id = :id',
+      { id: u.id },
+    ),
+  ]);
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    // Clean up non-cascading booking references
+    await conn.query(
+      `DELETE FROM booking_offers
+       WHERE carer_id = :id
+          OR booking_id IN (SELECT id FROM bookings WHERE customer_user_id = :id)`,
+      { id: u.id },
+    );
+    await conn.query('UPDATE bookings SET carer_id = NULL WHERE carer_id = :id', { id: u.id });
+    await conn.query('DELETE FROM bookings WHERE customer_user_id = :id', { id: u.id });
+    await conn.query('DELETE FROM audit_logs WHERE actor_user_id = :id', { id: u.id });
+    await conn.query('DELETE FROM otp_codes WHERE phone = :phone', { phone: u.phone });
+    await conn.query('DELETE FROM otp_lockouts WHERE phone = :phone', { phone: u.phone });
+
+    // Cascades user_roles, refresh_tokens, consents, addresses, recipients, carer_profiles, carer_documents, etc.
+    await conn.query('DELETE FROM users WHERE id = :id', { id: u.id });
+
+    await writeAuditLog(conn, {
+      actorUserId: adminUserId,
+      action: 'USER_DELETED',
+      entityType: 'user',
+      entityId: u.uuid,
+      before: { phone: u.phone, email: u.email, fullName: u.full_name },
+      note: `Permanently deleted user ${u.full_name || u.phone}`,
+      ip,
+    });
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+
+  // Clean up uploaded files on disk (best-effort)
+  for (const d of docRows) {
+    try { deleteDocumentFile(d.file_key); } catch { /* ignore */ }
+  }
+  if (cpRow) {
+    for (const k of [cpRow.photo_file_key, cpRow.photo_thumb_key, cpRow.pending_photo_file_key, cpRow.pending_photo_thumb_key]) {
+      if (k) { try { deletePhotoFile(k); } catch { /* ignore */ } }
+    }
+    if (cpRow.slug) invalidatePublicCaregiverCache(cpRow.slug);
+  }
+
+  return { ok: true, deletedId: u.uuid };
 }
 
 // ── CARER FULL MANAGEMENT ──────────────────────────────────────────────────

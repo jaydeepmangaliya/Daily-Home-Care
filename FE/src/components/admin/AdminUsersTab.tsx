@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, CheckCircle2, KeyRound, Pencil, Plus, Search, Shield, Unlock, X } from 'lucide-react';
+import { Ban, CheckCircle2, KeyRound, Pencil, Plus, Search, Shield, Trash2, Unlock, X } from 'lucide-react';
 import { api } from '../../api';
 import { formatDateTime, formatPhone, statusBadgeClass } from '../../utils';
 
@@ -148,6 +148,25 @@ export function AdminUsersTab({ onSuccess, onError, onChanged }: Props) {
     }
   }
 
+  async function deleteUser(u: any) {
+    const label = u.fullName ? `${u.fullName} (${formatPhone(u.phone)})` : formatPhone(u.phone);
+    if (!window.confirm(`Permanently delete ${label}? This removes their profile, KYC docs, and account data and cannot be undone.`)) {
+      return;
+    }
+    setBusy(true);
+    onError('');
+    try {
+      await api(`/admin/users/${u.id}`, { method: 'DELETE' });
+      onSuccess(`Deleted user ${label}.`);
+      await load();
+      onChanged();
+    } catch (err: any) {
+      onError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -261,6 +280,16 @@ export function AdminUsersTab({ onSuccess, onError, onChanged }: Props) {
                     {u.otpLockedUntil && (
                       <button type="button" disabled={busy} onClick={() => unlockOtp(u)} className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100">
                         <Unlock className="h-3.5 w-3.5" /> Unlock OTP
+                      </button>
+                    )}
+                    {!(u.roles || []).includes('ADMIN') && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => deleteUser(u)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
                       </button>
                     )}
                   </div>

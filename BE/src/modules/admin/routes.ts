@@ -68,6 +68,11 @@ adminRouter.post('/users/:id/unlock-otp', asyncHandler(async (req, res) => {
   res.json({ data: await superSvc.adminUnlockUserOtp(id, req.user!.id, req.ip) });
 }));
 
+adminRouter.delete('/users/:id', asyncHandler(async (req, res) => {
+  const id = z.string().uuid().parse(req.params.id);
+  res.json({ data: await superSvc.adminDeleteUser(id, req.user!.id, req.ip) });
+}));
+
 // ── CARERS & KYC DOCUMENTS ─────────────────────────────────────────────────
 
 adminRouter.get('/carers', asyncHandler(async (req, res) => {

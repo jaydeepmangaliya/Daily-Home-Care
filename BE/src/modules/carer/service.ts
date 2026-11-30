@@ -570,6 +570,23 @@ export async function uploadCarerDocument(
     cleanLast4 = trimmed;
   }
 
+  // Prevent two different caregivers from registering with the same PAN / Aadhaar ID
+  if ((docType === 'aadhaar' || docType === 'pan') && cleanLast4) {
+    const dupDoc = await one<{ carer_id: number }>(
+      `SELECT carer_id FROM carer_documents
+       WHERE doc_type = :type AND id_last4 = :last4 AND carer_id <> :cid AND status IN ('pending', 'approved')
+       LIMIT 1`,
+      { type: docType, last4: cleanLast4, cid: userId },
+    );
+    if (dupDoc) {
+      throw new ApiError(
+        409,
+        'DUPLICATE_GOVT_ID',
+        `This ${docType === 'pan' ? 'PAN' : 'Aadhaar'} number is already registered with another caregiver account.`,
+      );
+    }
+  }
+
   const { fileKey } = saveCarerDocumentFile(userId, file);
   const uuid = randomUUID();
   await exec(
