@@ -439,12 +439,19 @@ export function LiveTrackingMap({
     }
 
     let lastSentAt = 0;
+    let lastValidFixAt = Date.now();
+    let consecutiveErrors = 0;
     let lastSentPos: { lat: number; lng: number } | null = null;
     let latestReading: GeolocationPosition | null = null;
 
     const emitPosition = (pos: GeolocationPosition) => {
       const { latitude: lat, longitude: lng, heading, speed, accuracy } = pos.coords;
       const now = Date.now();
+      lastValidFixAt = now;
+      consecutiveErrors = 0;
+      setGpsStatus('ok');
+      setPausedBanner(null);
+
       const speedKmh = typeof speed === 'number' && !Number.isNaN(speed) ? speed * 3.6 : 0;
       const movedM = lastSentPos ? haversineMeters(lastSentPos.lat, lastSentPos.lng, lat, lng) : 999;
       const isMoving = speedKmh >= 2 || movedM >= 10;
@@ -454,7 +461,6 @@ export function LiveTrackingMap({
 
       lastSentAt = now;
       lastSentPos = { lat, lng };
-      setGpsStatus('ok');
 
       const resolvedHeading =
         typeof heading === 'number' && !Number.isNaN(heading)
@@ -479,10 +485,20 @@ export function LiveTrackingMap({
         emitPosition(pos);
       },
       (err) => {
-        setGpsStatus(err.code === err.PERMISSION_DENIED ? 'denied' : 'lost');
-        socketRef.current?.emit('carer:tracking_paused', { bookingId, reason: 'gps_lost' });
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsStatus('denied');
+          socketRef.current?.emit('carer:tracking_paused', { bookingId, reason: 'gps_lost' });
+          return;
+        }
+        // Ignore single transient indoor/laptop timeouts when we had a recent valid fix
+        consecutiveErrors += 1;
+        const staleForMs = Date.now() - lastValidFixAt;
+        if (consecutiveErrors >= 2 && staleForMs > 30_000) {
+          setGpsStatus('lost');
+          socketRef.current?.emit('carer:tracking_paused', { bookingId, reason: 'gps_lost' });
+        }
       },
-      { enableHighAccuracy: true, maximumAge: 3_000, timeout: 12_000 },
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 25_000 },
     );
 
     // Heartbeat so still carers still send every 10s
