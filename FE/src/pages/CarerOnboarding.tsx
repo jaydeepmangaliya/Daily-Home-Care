@@ -505,9 +505,21 @@ export default function CarerOnboarding() {
               <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
               <span>Your KYC is verified!</span>
             </div>
-            <Link to="/carer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-700">
-              Go to Dashboard <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {profile.slug && (
+                <a
+                  href={`/c/${profile.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-extrabold text-emerald-800 hover:bg-emerald-100/60"
+                >
+                  Open My Website ↗
+                </a>
+              )}
+              <Link to="/carer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-700">
+                Go to Dashboard <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         )}
 

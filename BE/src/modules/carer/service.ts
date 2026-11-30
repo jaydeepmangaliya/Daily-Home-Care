@@ -29,7 +29,8 @@ export async function listActiveSkills() {
 export async function getOwnCarerProfile(userId: number) {
   const u = await one<any>('SELECT uuid, phone, email, full_name, gender, language, created_at FROM users WHERE id = :u', { u: userId });
   const p = await one<any>(
-    `SELECT cp.bio, cp.headline, cp.pending_headline, cp.pending_bio, cp.bio_status, cp.bio_reject_reason,
+    `SELECT cp.slug, cp.public_views_count,
+            cp.bio, cp.headline, cp.pending_headline, cp.pending_bio, cp.bio_status, cp.bio_reject_reason,
             cp.photo_file_key, cp.photo_thumb_key, cp.pending_photo_file_key, cp.pending_photo_thumb_key,
             cp.photo_status, cp.photo_reject_reason,
             cp.experience_years, cp.home_lat, cp.home_lng, cp.service_radius_km, cp.service_area_name,
@@ -40,6 +41,12 @@ export async function getOwnCarerProfile(userId: number) {
     { u: userId },
   );
   if (!p) return null;
+
+  if (!p.slug) {
+    const generated = await generateUniqueCaregiverSlug(u?.full_name);
+    await exec('UPDATE carer_profiles SET slug = :slug WHERE user_id = :u AND slug IS NULL', { slug: generated, u: userId });
+    p.slug = generated;
+  }
 
   const [langs, services, availability, timeOff, documents, skills, pastRoles, qualifications] = await Promise.all([
     query<{ language_code: string }>('SELECT language_code FROM carer_languages WHERE carer_id = :u', { u: userId }),

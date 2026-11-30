@@ -68,7 +68,7 @@ export function Header({ showLogout = false, isLanding = false }: { showLogout?:
       .then((r) => { if (!cancelled) setCarerSlug(r.data?.slug ?? null); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [isCarer]);
+  }, [isCarer, pathname]);
 
   const dashboardPath = isAdmin ? '/admin' : isPatient ? '/search' : isCarer ? '/carer' : '/role';
   const roleBadge = isAdmin
