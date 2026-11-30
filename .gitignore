@@ -17,6 +17,10 @@ FE/.env
 BE/uploads/
 uploads/
 
+# SSL certs & ACME webroot (generated on EC2)
+certs/
+acme-webroot/
+
 # Logs & OS files
 *.log
 .DS_Store

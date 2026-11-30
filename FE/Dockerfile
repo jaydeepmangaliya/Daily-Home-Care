@@ -15,7 +15,11 @@ RUN npm run build
 
 # Stage 2: Serve static SPA + reverse proxy API/WS/Socket.io via Nginx
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN mkdir -p /etc/nginx/dhc /var/www/acme /etc/nginx/certs
+COPY nginx.conf /etc/nginx/dhc/nginx.conf
+COPY nginx-ssl.conf /etc/nginx/dhc/nginx-ssl.conf
+COPY docker-entrypoint.sh /usr/local/bin/dhc-entrypoint.sh
+RUN chmod +x /usr/local/bin/dhc-entrypoint.sh
 COPY --from=builder /app/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 80 443
+CMD ["/usr/local/bin/dhc-entrypoint.sh"]

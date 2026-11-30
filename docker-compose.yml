@@ -30,6 +30,10 @@ services:
       - be
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./acme-webroot:/var/www/acme:ro
+      - ./certs:/etc/nginx/certs:ro
 
 volumes:
   be_uploads:
