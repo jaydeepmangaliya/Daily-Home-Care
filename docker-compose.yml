@@ -1,0 +1,35 @@
+services:
+  be:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile
+    container_name: dailyhomecare-be
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_SSL: "true"
+      DB_SSL_CA: /app/global-bundle.pem
+    volumes:
+      - be_uploads:/app/uploads
+    expose:
+      - "4000"
+
+  fe:
+    build:
+      context: ./FE
+      dockerfile: Dockerfile
+      args:
+        VITE_MAP_PROVIDER: ${VITE_MAP_PROVIDER:-google}
+        VITE_GOOGLE_MAPS_KEY: ${VITE_GOOGLE_MAPS_KEY:-}
+    container_name: dailyhomecare-fe
+    restart: unless-stopped
+    depends_on:
+      - be
+    ports:
+      - "80:80"
+
+volumes:
+  be_uploads:

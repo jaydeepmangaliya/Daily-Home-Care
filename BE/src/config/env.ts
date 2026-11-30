@@ -12,6 +12,8 @@ const schema = z.object({
   DB_USER: z.string().default('root'),
   DB_PASSWORD: z.string().default(''),
   DB_NAME: z.string().default('dailyhomecare'),
+  DB_SSL: bool.default(false),
+  DB_SSL_CA: z.string().trim().optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   OTP_PEPPER: z.string().min(16, 'OTP_PEPPER must be at least 16 characters'),
   OTP_DEV_MODE: bool.default(false),
@@ -29,7 +31,9 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 if (env.NODE_ENV === 'production') {
-  if (env.OTP_DEV_MODE) { console.error('OTP_DEV_MODE must be false in production'); process.exit(1); }
+  if (env.OTP_DEV_MODE) {
+    console.warn('WARNING: OTP_DEV_MODE is enabled in production (SMS gateway not configured yet).');
+  }
   if (/change-me/.test(env.JWT_SECRET) || /change-me/.test(env.OTP_PEPPER)) {
     console.error('Default secrets are not allowed in production'); process.exit(1);
   }

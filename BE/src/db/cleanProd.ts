@@ -43,6 +43,32 @@ async function main() {
     await exec(`DELETE FROM ${t}`).catch(() => {});
   }
 
+  // Ensure default launch city & 6 core services catalog exist on a fresh RDS database
+  await exec(
+    `INSERT INTO cities (id, name, state, center_lat, center_lng, default_radius_km)
+     VALUES (1, 'Rajkot', 'Gujarat', 22.3039, 70.8022, 10.0)
+     ON DUPLICATE KEY UPDATE name = VALUES(name)`,
+  );
+
+  const SERVICES = [
+    ['nurse_visit', 'Nurse visit', 'नर्स विज़िट', 'નર્સ વિઝિટ', 'Qualified nurse visits for vitals, dressings and medicines', 30000, 80000, 1],
+    ['physiotherapy', 'Physiotherapy', 'फिज़ियोथेरेपी', 'ફિઝિયોથેરાપી', 'Exercise and recovery sessions at home', 40000, 100000, 1],
+    ['elderly_companion', 'Elderly companion', 'बुज़ुर्गों का साथी', 'વડીલ સાથી', 'Company, daily help, walks and reminders', 15000, 40000, 0],
+    ['post_surgery_care', 'Post-surgery care', 'सर्जरी के बाद देखभाल', 'સર્જરી પછીની સંભાળ', 'Recovery support after hospital discharge', 30000, 70000, 1],
+    ['baby_care', 'Baby care', 'शिशु देखभाल', 'બાળ સંભાળ', 'Newborn and infant care support', 15000, 40000, 0],
+    ['night_shift_care', 'Night-shift care', 'रात की देखभाल', 'રાત્રિ સંભાળ', 'Overnight care and monitoring', 25000, 60000, 0],
+  ] as const;
+
+  for (const s of SERVICES) {
+    await exec(
+      `INSERT INTO services (code, name_en, name_hi, name_gu, description_en, min_rate_paise, max_rate_paise, is_clinical)
+       VALUES (?,?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE name_en = VALUES(name_en), description_en = VALUES(description_en),
+         min_rate_paise = VALUES(min_rate_paise), max_rate_paise = VALUES(max_rate_paise)`,
+      s as any,
+    );
+  }
+
   // Create clean production Admin account
   const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
   await exec(

@@ -1,5 +1,17 @@
+import fs from 'fs';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env';
+
+function buildSslConfig(): mysql.SslOptions | undefined {
+  if (!env.DB_SSL && !env.DB_SSL_CA) return undefined;
+  if (env.DB_SSL_CA && fs.existsSync(env.DB_SSL_CA)) {
+    return {
+      ca: fs.readFileSync(env.DB_SSL_CA, 'utf8'),
+      rejectUnauthorized: true,
+    };
+  }
+  return { rejectUnauthorized: true };
+}
 
 export const pool = mysql.createPool({
   host: env.DB_HOST,
@@ -7,6 +19,7 @@ export const pool = mysql.createPool({
   user: env.DB_USER,
   password: env.DB_PASSWORD,
   database: env.DB_NAME,
+  ssl: buildSslConfig(),
   waitForConnections: true,
   connectionLimit: 10,
   namedPlaceholders: true,
